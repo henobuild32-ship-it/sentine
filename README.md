@@ -20,20 +20,21 @@ L'URL fournie est préremplie : `https://apurbucnbzkjtfunphty.supabase.co`.
 
 1. Dupliquez `.env.example` sous le nom `.env.local`.
 2. Remplacez `VITE_SUPABASE_ANON_KEY` par la clé publique `anon` du projet. Ne mettez jamais la clé `service_role` dans l'application.
-3. Exécutez `supabase/schema.sql` dans l'éditeur SQL de Supabase.
-4. Créez exactement deux utilisateurs dans Supabase Auth et ajoutez leur profil dans `sentinel_profiles`, avec `guard_slot` 1 et 2.
+3. Exécutez `supabase/schema.sql` dans l'éditeur SQL de Supabase. Le script prépare les tables protégées par RLS et le compartiment privé des vocaux.
+4. Dans Supabase Auth, créez exactement deux utilisateurs, avec l'adresse `<identifiant-local>@sentinelle.app` et le même mot de passe que l'espace local correspondant. Ajoutez leur profil dans `sentinel_profiles` (ID égal à l'ID Auth, `guard_slot` 1 et 2). Désactivez les inscriptions publiques.
 
-Le client Supabase et le schéma sécurisé par RLS sont préparés. La saisie et les rapports utilisent actuellement le stockage local; la synchronisation cloud des enregistrements et des fichiers audio reste à raccorder après la configuration des deux identités Auth et du stockage Supabase.
+Après la configuration, une connexion locale en ligne ouvre aussi la session Supabase. Le bouton « Synchroniser » dans les paramètres récupère ou envoie les cycles, pointages, observations, journaux d'audit et fichiers audio du compte authentifié. Si Supabase n'est pas configuré ou Internet est absent, les opérations locales continuent.
 
 ## Fonctionnalités
 
 - PWA installable et cache hors ligne de l'interface.
-- Deux comptes locaux, mots de passe dérivés par PBKDF2 et séparation des données par sentinelle.
+- Deux comptes locaux, mots de passe dérivés par PBKDF2 et séparation des données par sentinelle. Supabase Auth conserve la même séparation côté cloud.
 - Cycle de trois jours, pointages avec confirmation et journal des corrections.
 - Observations classées par catégorie, notes vocales enregistrées localement, lecture et partage natif.
 - Rapport quotidien et PDF de cycle, avec pointages, observations, bilan et index vocal (les audios restent des pièces jointes séparées).
 - Messages WhatsApp préparés, file d'envoi locale, état en ligne/hors ligne.
 - Export et restauration d'une sauvegarde JSON incluant les fichiers audio.
+- Synchronisation Supabase authentifiée des journaux et des audios, protégée par les règles RLS et le bucket privé.
 
 WhatsApp s'ouvre pour le message texte ou le sélecteur natif pour le PDF et l'audio. L'application ne peut pas confirmer que le destinataire a reçu le contenu : il faut terminer le partage dans WhatsApp. Si le navigateur ne prend pas en charge le partage de fichier, le fichier est téléchargé pour être joint manuellement.
 
