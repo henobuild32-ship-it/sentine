@@ -22,22 +22,28 @@ export async function syncGuardData(guardId: string) {
   for (const row of remote) {
     if (row.record_type === 'tombstone' || deleted.has(row.id)) continue;
     const payload = { ...row.payload, guardId };
-    if (row.record_type === 'cycle') await db.cycles.put(payload as unknown as Cycle);
-    if (row.record_type === 'punch') await db.punches.put(payload as unknown as Punch);
-    if (row.record_type === 'entry') await db.entries.put(payload as unknown as JournalEntry);
+    if (row.record_type === 'cycle') { const local=await db.cycles.get(row.id); if(local&&new Date(local.endedAt||local.startAt)>new Date(row.updated_at))continue; await db.cycles.put(payload as unknown as Cycle); }
+    if (row.record_type === 'punch') { const local=await db.punches.get(row.id); if(local&&new Date(local.at)>new Date(row.updated_at))continue; await db.punches.put(payload as unknown as Punch); }
+    if (row.record_type === 'entry') { const local=await db.entries.get(row.id); if(local&&new Date(local.at)>new Date(row.updated_at))continue; await db.entries.put(payload as unknown as JournalEntry); }
     if (row.record_type === 'voice_index') {
+      const local=await db.voices.get(row.id); if(local&&new Date(local.at)>new Date(row.updated_at))continue;
       const path = String(row.payload.storage_path || '');
       if (!path) continue;
       const { data: audio, error } = await supabase.storage.from('sentinel-voices').download(path);
       if (!error && audio) await db.voices.put({ ...payload, id: row.id, guardId, audio } as unknown as VoiceNote);
     }
-    if (row.record_type === 'audit') await db.audit.put(payload as unknown as Audit);
+    if (row.record_type === 'audit') { const local=await db.audit.get(row.id); if(local&&new Date(local.at)>new Date(row.updated_at))continue; await db.audit.put(payload as unknown as Audit); }
   }
   const [localCycles, localPunches, localEntries, localVoices, localAudit] = await Promise.all([
     db.cycles.where('guardId').equals(guardId).toArray(), db.punches.where('guardId').equals(guardId).toArray(),
     db.entries.where('guardId').equals(guardId).toArray(), db.voices.where('guardId').equals(guardId).toArray(),
     db.audit.where('guardId').equals(guardId).toArray()
   ]);
+  for (const item of localAudit.filter(row => row.targetType === 'voice_index' && row.targetId)) {
+    const old = remoteById.get(item.targetId!);
+    const path = String(old?.payload.storage_path || '');
+    if (path && old?.record_type === 'voice_index') await supabase.storage.from('sentinel-voices').remove([path]);
+  }
   const voiceRows: CloudRow[] = [];
   for (const { audio, ...payload } of localVoices) {
     const ext = payload.mimeType.includes('mp4') ? 'm4a' : 'webm';
